@@ -3,27 +3,43 @@
 import { useEffect, useState } from 'react';
 import { getSupabase } from '@/lib/supabase';
 import { textDir } from '@/lib/i18n';
+import Icon from './Icon';
 import Sheet from './Sheet';
 
 // What the assistant knows about the user: people, work, preferences. The user can add, edit and delete.
-export default function MemorySheet({ t, initial, onClose }) {
+export default function MemorySheet({ t, initial, auto, onLearn, onClose }) {
   const [facts, setFacts] = useState(null);
   const [editing, setEditing] = useState(initial ? 'new' : null); // id | 'new'
   const [subject, setSubject] = useState(initial?.subject || '');
   const [fact, setFact] = useState(initial?.fact || '');
   const [error, setError] = useState('');
+  const [learning, setLearning] = useState(false);
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     getSupabase()
       .from('memory_facts')
-      .select('id,subject,fact,updated_at')
+      .select('id,subject,fact,source,updated_at')
       .order('updated_at', { ascending: false })
       .limit(200)
       .then(({ data, error: err }) => {
         if (err) setError(err.message);
         setFacts(data || []);
       });
-  }, []);
+  }, [round]);
+
+  async function learnNow() {
+    setLearning(true);
+    setError('');
+    try {
+      await onLearn();
+      setRound((n) => n + 1);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLearning(false);
+    }
+  }
 
   function startEdit(f) {
     setEditing(f ? f.id : 'new');
@@ -97,6 +113,11 @@ export default function MemorySheet({ t, initial, onClose }) {
           + {t.memAdd}
         </button>
       )}
+      {auto && (
+        <button type="button" className="sheet-btn" disabled={learning} onClick={learnNow}>
+          <span className="inline-ico"><Icon name="sparkle" size={18} /> {learning ? t.memLearning : t.memLearnNow}</span>
+        </button>
+      )}
       {facts === null && <p className="sheet-sub">…</p>}
       {facts?.length === 0 && editing !== 'new' && <p className="sheet-sub">{t.memEmpty}</p>}
       <ul className="memory-list">
@@ -110,6 +131,7 @@ export default function MemorySheet({ t, initial, onClose }) {
                   <strong dir={textDir(f.subject)}>{f.subject}</strong>
                 )}
                 <span dir={textDir(f.fact)}>{f.fact}</span>
+                {(f.source === 'auto' || f.source === 'chat') && <small className="muted-small">{t.memLearned}</small>}
               </button>
             </li>
           ),

@@ -7,8 +7,8 @@ import { haptic } from '@/lib/haptics';
 import Icon from './Icon';
 import { callAI, timeZone } from '@/lib/ai';
 import { prepareFile } from '@/lib/media';
-import { dueLabel, partsToDue } from '@/lib/dates';
-import { DEFAULT_PREFS, applyPrefs, mergePrefs, prefsToProfile } from '@/lib/prefs';
+import { dueLabel, isLate, partsToDue } from '@/lib/dates';
+import { DEFAULT_PREFS, applyPrefs, mergePrefs, prefsToProfile, upgradePrefs } from '@/lib/prefs';
 import { normalizeRule, repeatLabel } from '@/lib/recurrence';
 import Login, { LogoIcon } from './Login';
 import TaskRow from './TaskRow';
@@ -20,10 +20,13 @@ import AssistantChat from './AssistantChat';
 import DateSheet from './DateSheet';
 import RemindSheet from './RemindSheet';
 import MemorySheet from './MemorySheet';
+import Home from './Home';
+import TaskCard from './TaskCard';
+import { tagColor } from '@/lib/tags';
 
 // Only the columns the list shows. Never the whole row set, never in a loop.
 const COLS =
-  'id,workspace_id,title,kind,status,priority,due_at,due_has_time,snoozed_until,needs_answer,source_kind,category,assignee_name,recurrence,occurrence_of,steps_total,steps_done,preview,completed_at,archived_at,deleted_at,created_at,updated_at';
+  'id,workspace_id,title,kind,status,priority,due_at,due_has_time,snoozed_until,needs_answer,source_kind,category,assignee_name,follow,recurrence,occurrence_of,steps_total,steps_done,preview,completed_at,archived_at,deleted_at,created_at,updated_at';
 const DEFAULT_CATEGORIES = ['Work', 'Personal', 'Family', 'Home', 'Finance', 'Health', 'Shopping'];
 
 function readLocal(key, fallback) {
@@ -51,7 +54,7 @@ export default function TaskApp() {
   const [workspaceId, setWorkspaceId] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [archived, setArchived] = useState(null);
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState('inbox');
   const [text, setText] = useState('');
   const [online, setOnline] = useState(true);
   const [error, setError] = useState('');
@@ -63,6 +66,8 @@ export default function TaskApp() {
   const [pending, setPending] = useState(null);
   const [dateFor, setDateFor] = useState(null);
   const [remindFor, setRemindFor] = useState(null);
+  const [profileReady, setProfileReady] = useState(false);
+  const [askMemory, setAskMemory] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [confirmDel, setConfirmDel] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -79,6 +84,7 @@ export default function TaskApp() {
   const cameraRef = useRef(null);
   const chipsRef = useRef(null);
   const fileRef = useRef(null);
+  const prefsTimer = useRef(null);
   const tasksRef = useRef(tasks);
   tasksRef.current = tasks;
 
@@ -95,7 +101,8 @@ export default function TaskApp() {
   useEffect(() => {
     const savedLang = readLocal('taskai.lang', null);
     setLang(isLang(savedLang) ? savedLang : (navigator.language || 'en').slice(0, 2) === 'es' ? 'es' : (navigator.language || '').startsWith('he') ? 'he' : 'en');
-    setPrefs({ ...DEFAULT_PREFS, ...readLocal('taskai.prefs', {}) });
+    const savedPrefs = readLocal('taskai.prefs', {});
+    setPrefs(upgradePrefs({ ...DEFAULT_PREFS, ...savedPrefs }, savedPrefs));
     const cached = readLocal('taskai.chat', []);
     if (cached.length) setLastChat(cached.at(-1));
     const a = readLocal('taskai.alerts', 'off');
@@ -125,7 +132,9 @@ export default function TaskApp() {
   function updatePrefs(next) {
     setPrefs(next);
     writeLocal('taskai.prefs', next);
-    if (userId) getSupabase().from('profiles').update(prefsToProfile(next)).eq('id', userId).then(() => {});
+    // one save when the changes stop (dragging in the color picker sends many)
+    clearTimeout(prefsTimer.current);
+    if (userId) prefsTimer.current = setTimeout(() => getSupabase().from('profiles').update(prefsToProfile(next)).eq('id', userId).then(() => {}), 500);
   }
 
   // ---- service worker, online state, clock ----
@@ -218,6 +227,7 @@ export default function TaskApp() {
         const merged = mergePrefs(data);
         setPrefs(merged);
         writeLocal('taskai.prefs', merged);
+        setProfileReady(true);
         const tz = timeZone();
         if (tz && tz !== data.time_zone) supabase.from('profiles').update({ time_zone: tz }).eq('id', userId).then(() => {});
       });
@@ -460,6 +470,8 @@ export default function TaskApp() {
             priority: a.priority || 0,
             ...partsToDue(a.due, a.time),
             category: a.category || null,
+            assignee_name: a.assignee || null,
+            follow: !!a.assignee,
             recurrence: normalizeRule(a.repeat),
             details: [a.details, a.person ? `${t.person}: ${a.person}` : ''].filter(Boolean).join('\n\n').slice(0, 10000) || null,
             source_kind: 'chat',
@@ -516,7 +528,7 @@ export default function TaskApp() {
             await patchTask(id, { category: String(a.category).slice(0, 100) });
             break;
           case 'assign':
-            await patchTask(id, { assignee_name: String(a.person).slice(0, 100) });
+            await patchTask(id, { assignee_name: String(a.person).slice(0, 100), ...(receivedIds.has(id) ? {} : { follow: true }) });
             break;
           case 'complete':
             await patchTask(id, { status: 'done', completed_at: new Date().toISOString() });
@@ -562,7 +574,7 @@ export default function TaskApp() {
     if (err) {
       setError(err.message);
       setTasks((prev) => prev.filter((x) => x.id !== row.id));
-    }
+    } else openView({ type: 'task', id: row.id, fresh: true });
   }
 
   function startVoice() {
@@ -582,7 +594,7 @@ export default function TaskApp() {
     if (err) {
       setError(err.message);
       setTasks((prev) => prev.filter((x) => x.id !== row.id));
-    }
+    } else openView({ type: 'task', id: row.id, fresh: true });
   }
 
   async function attachFromHome(file, source) {
@@ -690,6 +702,41 @@ export default function TaskApp() {
     await patchTask(id, { deleted_at: new Date().toISOString() });
   }
 
+  // ---- what the AI knows: it learns on its own only after the user accepts ----
+  async function learn() {
+    const key = `taskai.learned.${userId}`;
+    const startedAt = Date.now();
+    const res = await callAI({ action: 'learn', since: readLocal(key, null), lang });
+    writeLocal(key, startedAt);
+    const n = res?.added?.length || 0;
+    showToast(n ? `${t.memLearnedN} ${n}` : t.memNothingNew);
+    return n;
+  }
+  async function chooseMemory(mode) {
+    setAskMemory(false);
+    clearTimeout(prefsTimer.current);
+    const next = { ...prefs, memoryMode: mode };
+    setPrefs(next);
+    writeLocal('taskai.prefs', next);
+    if (!userId) return;
+    const { error: err } = await getSupabase().from('profiles').update(prefsToProfile(next)).eq('id', userId);
+    if (err) setError(err.message);
+  }
+  useEffect(() => {
+    if (!profileReady || !ai?.hasKey || joinToken) return;
+    if (!prefs.memoryMode) {
+      setAskMemory(true);
+      return;
+    }
+    if (prefs.memoryMode !== 'auto' || !navigator.onLine) return;
+    const last = readLocal(`taskai.learned.${userId}`, 0);
+    if (Date.now() - last < 6 * 3600000) return;
+    // wait a little so a choice just made is saved before the server checks it
+    const id = setTimeout(() => learn().catch(() => {}), 4000);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileReady, ai?.hasKey, prefs.memoryMode, joinToken, userId]);
+
   // ---- task alerts on this device (while the app is open) ----
   async function setAlertsOn(on) {
     if (!on) {
@@ -768,7 +815,7 @@ export default function TaskApp() {
   // ---- what the list shows ----
   const nowDate = new Date(now);
   const isSnoozed = (x) => x.snoozed_until && Date.parse(x.snoozed_until) > now;
-  const isOverdue = (x) => x.status !== 'done' && x.due_at && Date.parse(x.due_at) < now;
+  const isOverdue = (x) => isLate(x, now);
   const isToday = (x) => x.due_at && sameDay(new Date(x.due_at), nowDate);
   const sorters = {
     due: (a, b) => (a.due_at ? Date.parse(a.due_at) : Infinity) - (b.due_at ? Date.parse(b.due_at) : Infinity) || Date.parse(b.created_at) - Date.parse(a.created_at),
@@ -789,19 +836,21 @@ export default function TaskApp() {
   else if (filter === 'notes') shown = [...notes].sort((a, b) => Date.parse(b.updated_at || b.created_at) - Date.parse(a.updated_at || a.created_at));
   else {
     let base = open;
-    if (filter === 'today') base = open.filter(isToday);
-    else if (filter === 'overdue') base = open.filter(isOverdue);
-    else if (filter === 'inbox') base = open.filter((x) => x.status === 'inbox');
+    if (filter === 'follow') base = open.filter((x) => x.follow && !receivedIds.has(x.id));
     else if (filter.startsWith('cat:')) base = [...open, ...notes].filter((x) => x.category === filter.slice(4));
-    shown = [...base.filter((x) => !isSnoozed(x)).sort(sortFn), ...base.filter(isSnoozed).sort(sortFn)];
+    const order = filter === 'follow' ? sorters.due : sortFn;
+    shown = [...base.filter((x) => !isSnoozed(x)).sort(order), ...base.filter(isSnoozed).sort(order)];
   }
   // searching looks through notes too
-  if (query && filter === 'all') shown = [...shown, ...notes];
+  if (query && (filter === 'all' || filter === 'inbox')) shown = [...shown, ...notes];
   if (query) shown = shown.filter((x) => x.title.toLowerCase().includes(query) || (x.category || '').toLowerCase().includes(query));
   const usedCategories = [...new Set(tasks.map((x) => x.category).filter(Boolean))];
   const categories = [...new Set([...usedCategories, ...DEFAULT_CATEGORIES])];
   const people = [...new Set(tasks.map((x) => x.assignee_name).filter(Boolean))];
-  const counts = { today: open.filter(isToday).length, overdue: open.filter(isOverdue).length, inbox: open.filter((x) => x.status === 'inbox').length };
+  const overdueList = open.filter(isOverdue).sort(sorters.due);
+  const todayList = open.filter((x) => isToday(x) && !isOverdue(x)).sort(sorters.due);
+  const doneToday = done.filter((x) => x.completed_at && sameDay(new Date(x.completed_at), nowDate)).length;
+  const followCount = open.filter((x) => x.follow && !receivedIds.has(x.id)).length;
   const fmtSnooze = new Intl.DateTimeFormat(localeOf(lang), { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   const fmtClock = new Intl.DateTimeFormat(localeOf(lang), { hour: '2-digit', minute: '2-digit' });
   const detailTask = view?.type === 'task' ? tasks.find((x) => x.id === view.id) || archived?.find((x) => x.id === view.id) : null;
@@ -826,7 +875,6 @@ export default function TaskApp() {
     const subParts = [];
     if (task.status === 'in_progress') subParts.push(t.inProgress);
     if (task.steps_total > 0) subParts.push(`${task.steps_done}/${task.steps_total}`);
-    if (task.category) subParts.push(task.category);
     if (task.assignee_name) subParts.push(task.assignee_name);
     if (task.preview && task.preview !== task.title) subParts.push(task.preview);
     const badges = (
@@ -878,28 +926,35 @@ export default function TaskApp() {
       actions,
       dateLabel,
       dateTone,
-      subtitle: subParts.join(' · ') || (task.category ?? ''),
+      subtitle: subParts.join(' · '),
       badges,
       onOpen: () => openView({ type: 'task', id: task.id }),
       onDate: isNote ? null : () => setDateFor(task.id),
       note: isNote,
+      tagLabel: task.category || (isNote ? t.note : ''),
+      // the circle works like the tag: tap to see that tag's list, tap again to go back
+      onTag: task.category ? () => setFilter(filter === `cat:${task.category}` ? 'all' : `cat:${task.category}`) : null,
       shared: received || sharingIds.has(task.id),
     };
+  }
+
+  function cardProps(task) {
+    const r = rowProps(task);
+    return { task, dateLabel: r.dateLabel, dateTone: r.dateTone, shared: r.shared, selected: r.selected, onOpen: r.onOpen, onDone: () => markDone(task), onDate: () => setDateFor(task.id), onRemind: () => setRemindFor(task.id) };
   }
 
   if (session === undefined) return <div className="splash" />;
   if (!session) return <Login t={t} lang={lang} onLang={setLanguage} invite={invite} />;
 
   const chips = [
+    ['inbox', `${t.fHome}${overdueList.length + todayList.length ? ` ${overdueList.length + todayList.length}` : ''}`],
     ['all', t.all],
-    ['today', `${t.fToday}${counts.today ? ` ${counts.today}` : ''}`],
-    ['overdue', `${t.fOverdue}${counts.overdue ? ` ${counts.overdue}` : ''}`],
-    ['inbox', `${t.fInbox}${counts.inbox ? ` ${counts.inbox}` : ''}`],
+    ['follow', `${t.follow}${followCount ? ` ${followCount}` : ''}`],
     ['notes', t.notes],
+    ...usedCategories.map((c) => [`cat:${c}`, c]),
     ...(receivedIds.size || sharingIds.size ? [['shared', t.fShared]] : []),
     ['done', t.fDone],
     ['archived', t.fArchived],
-    ...usedCategories.map((c) => [`cat:${c}`, c]),
   ];
 
   let detail = null;
@@ -917,6 +972,8 @@ export default function TaskApp() {
         onOpenSettings={() => setSettingsOpen(true)}
         onBack={wide ? null : closeView}
         onLastMessage={setLastChat}
+        onToast={showToast}
+        onCreated={(id) => viewRef.current?.type === 'assistant' && setView({ type: 'task', id, fresh: true })}
       />
     );
   else if (detailTask)
@@ -943,6 +1000,8 @@ export default function TaskApp() {
         onSharesChanged={loadShares}
         onSaveContact={(subject, fact) => setMemoryOpen({ subject, fact })}
         onToast={showToast}
+        fresh={!!view.fresh}
+        myName={displayName}
       />
     );
 
@@ -1041,21 +1100,40 @@ export default function TaskApp() {
             <button
               key={key}
               type="button"
-              className={filter === key ? 'on' : ''}
+              className={`${filter === key ? 'on' : ''}${key === 'notes' ? ' chip-notes' : ''}`}
               dir={textDir(label)}
               onClick={() => setFilter(key)}
             >
+              {key === 'notes' && <Icon name="note" size={15} />}
+              {key === 'follow' && <Icon name="follow" size={15} />}
+              {key.startsWith('cat:') && <span className="chip-dot" style={{ '--tag': tagColor(label) }} />}
               {label}
             </button>
           ))}
         </nav>
 
+        {filter === 'inbox' && !query && (
+          <Home t={t} lang={lang} name={displayName} now={now} overdue={overdueList} today={todayList} doneToday={doneToday} cardProps={cardProps} onAll={() => setFilter('all')} onAssistant={() => openView({ type: 'assistant' })} />
+        )}
+        {filter === 'follow' && !query && (
+          <>
+            <p className="tab-intro">{t.followIntro}</p>
+            <ul className="tcards">
+              {shown.map((task, i) => (
+                <TaskCard key={task.id} t={t} index={i} {...cardProps(task)} />
+              ))}
+            </ul>
+          </>
+        )}
+
         <ul className="wa-list">
           {!query && filter === 'all' && (
             <li className={`wa-row pinned${view?.type === 'assistant' ? ' selected' : ''}`}>
               <button type="button" className="wa-front as-button" onClick={() => openView({ type: 'assistant' })}>
-                <span className="avatar ai" aria-hidden="true">
-                  <Icon name="sparkle" size={24} />
+                <span className="row-tag">
+                  <span className="avatar ai" aria-hidden="true">
+                    <Icon name="sparkle" size={22} />
+                  </span>
                 </span>
                 <span className="wa-main">
                   <span className="wa-line">
@@ -1071,20 +1149,20 @@ export default function TaskApp() {
               </button>
             </li>
           )}
-          {shown.map((task) => (
-            <TaskRow key={task.id} {...rowProps(task)} />
-          ))}
+          {(query || !['inbox', 'follow'].includes(filter)) && shown.map((task) => <TaskRow key={task.id} {...rowProps(task)} />)}
         </ul>
-        {shown.length === 0 && !query && (
+        {shown.length === 0 && (query || filter !== 'inbox') && (
           <p className="empty">
-            {query ? t.noMatch : filter === 'done' ? t.emptyDone : filter === 'archived' ? t.emptyArchived : filter === 'notes' ? t.emptyNotes : filter === 'all' ? t.empty : t.emptyFilter}
+            {query ? t.noMatch : filter === 'done' ? t.emptyDone : filter === 'archived' ? t.emptyArchived : filter === 'notes' ? t.emptyNotes : filter === 'follow' ? t.emptyFollow : filter === 'all' ? t.empty : t.emptyFilter}
           </p>
         )}
         {filter === 'all' && open.length > 0 && open.length < 4 && <p className="hint">{t.swipeHint}</p>}
 
-        <button type="button" className="fab" aria-label={t.assistant} onClick={() => openView({ type: 'assistant' })}>
+        {(filter !== 'inbox' || query) && (
+          <button type="button" className="fab" aria-label={t.assistant} onClick={() => openView({ type: 'assistant' })}>
           <Icon name="sparkle" size={26} />
         </button>
+        )}
         {toast && <div className="toast">{toast}</div>}
       </section>
 
@@ -1128,7 +1206,7 @@ export default function TaskApp() {
         />
       )}
 
-      {memoryOpen && <MemorySheet t={t} initial={typeof memoryOpen === 'object' ? memoryOpen : null} onClose={() => setMemoryOpen(false)} />}
+      {memoryOpen && <MemorySheet t={t} initial={typeof memoryOpen === 'object' ? memoryOpen : null} auto={prefs.memoryMode === 'auto' && !!ai?.hasKey} onLearn={learn} onClose={() => setMemoryOpen(false)} />}
 
       {justDone && !celebrate && (
         <Sheet onClose={() => setJustDone(null)}>
@@ -1173,12 +1251,29 @@ export default function TaskApp() {
           displayName={displayName}
           onName={saveDisplayName}
           onSignOut={signOut}
+          onAskMemory={() => setAskMemory(true)}
           onOpenMemory={() => {
             setSettingsOpen(false);
             setMemoryOpen(true);
           }}
           onClose={() => setSettingsOpen(false)}
         />
+      )}
+
+      {askMemory && (
+        <Sheet onClose={() => chooseMemory(prefs.memoryMode || 'manual')}>
+          <p className="sheet-title inline-ico">
+            <Icon name="brain" size={22} /> {t.memAskTitle}
+          </p>
+          <p className="sheet-sub">{t.memAskBody}</p>
+          <button type="button" className="primary wide" onClick={() => chooseMemory('auto')}>
+            {t.memAccept}
+          </button>
+          <button type="button" className="sheet-btn" onClick={() => chooseMemory('manual')}>
+            {t.memDecline}
+          </button>
+          <p className="muted-small sheet-sub">{t.memAskNote}</p>
+        </Sheet>
       )}
 
       {celebrate && <Celebration effect={prefs.celebration} direction={prefs.direction} onEnd={endCelebrate} />}

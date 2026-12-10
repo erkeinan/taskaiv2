@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { callAI } from '@/lib/ai';
-import { VOICE_LANGUAGES } from '@/lib/prefs';
+import { PALETTE, VOICE_LANGUAGES, baseColor, isDark, themeColor } from '@/lib/prefs';
 import Sheet from './Sheet';
 import Icon from './Icon';
 import { LANGS } from '@/lib/i18n';
@@ -18,7 +18,7 @@ function langName(code, uiLang) {
 }
 
 // All settings from the old app, plus the AI connection.
-export default function SettingsSheet({ t, lang, prefs, onPrefs, ai, onAIChange, onLang, onTryCelebration, alerts, onAlerts, onSignOut, onOpenMemory, displayName, onName, onClose }) {
+export default function SettingsSheet({ t, lang, prefs, onPrefs, ai, onAIChange, onLang, onTryCelebration, alerts, onAlerts, onSignOut, onOpenMemory, onAskMemory, displayName, onName, onClose }) {
   const [name, setName] = useState(displayName || '');
   const [provider, setProvider] = useState(ai?.provider || 'openai');
   const [model, setModel] = useState(ai?.provider ? ai.model || '' : '');
@@ -98,16 +98,28 @@ export default function SettingsSheet({ t, lang, prefs, onPrefs, ai, onAIChange,
             <option value="large">{t.large}</option>
           </select>
         </label>
-        <label className="field">
+        <div className="field">
           <span>{t.accent}</span>
-          <select value={prefs.accent} onChange={(e) => set({ accent: e.target.value })}>
-            {['sage', 'ocean', 'plum', 'amber', 'rose'].map((a) => (
-              <option key={a} value={a}>
-                {t[a]}
-              </option>
+          <div className="swatches" role="radiogroup" aria-label={t.accent}>
+            {PALETTE.map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={baseColor(prefs.accent) === c}
+                aria-label={c}
+                className={baseColor(prefs.accent) === c ? 'on' : ''}
+                style={{ background: themeColor(c, isDark(prefs.theme)) }}
+                onClick={() => set({ accent: c })}
+              />
             ))}
-          </select>
-        </label>
+            <label className={`swatch-free${PALETTE.includes(baseColor(prefs.accent)) ? '' : ' on'}`} title={t.anyColor}>
+              <Icon name="plus" size={20} strokeWidth={2.4} />
+              <input type="color" aria-label={t.anyColor} value={baseColor(prefs.accent)} onChange={(e) => set({ accent: e.target.value })} />
+            </label>
+          </div>
+          <small className="muted-small">{t.colorHelp}</small>
+        </div>
         <label className="field">
           <span>{t.celebrationStyle}</span>
           <select value={prefs.celebration} onChange={(e) => set({ celebration: e.target.value })}>
@@ -121,6 +133,7 @@ export default function SettingsSheet({ t, lang, prefs, onPrefs, ai, onAIChange,
         <label className="field">
           <span>{t.direction}</span>
           <select value={prefs.direction} onChange={(e) => set({ direction: e.target.value })}>
+            <option value="all">{t.allSides}</option>
             <option value="up">{t.up}</option>
             <option value="down">{t.down}</option>
           </select>
@@ -172,6 +185,14 @@ export default function SettingsSheet({ t, lang, prefs, onPrefs, ai, onAIChange,
       <section className="settings-block">
         <h3 className="inline-ico"><Icon name="brain" size={18} /> {t.memoryTitle}</h3>
         <p className="status-line">{t.memoryHelp}</p>
+        <div className="pick-cards" role="radiogroup" aria-label={t.memoryTitle}>
+          {[['auto', t.memAuto, t.memAutoHelp], ['manual', t.memManual, t.memManualHelp]].map(([key, label, help]) => (
+            <button key={key} type="button" role="radio" aria-checked={(prefs.memoryMode || 'manual') === key} className={(prefs.memoryMode || 'manual') === key ? 'on' : ''} onClick={() => (key === 'auto' && prefs.memoryMode !== 'auto' ? onAskMemory() : set({ memoryMode: key }))}>
+              <strong>{label}</strong>
+              <small>{help}</small>
+            </button>
+          ))}
+        </div>
         <button type="button" className="sheet-btn" onClick={onOpenMemory}>
           {t.memOpen}
         </button>

@@ -3,32 +3,24 @@
 import { useRef, useState } from 'react';
 import { textDir } from '@/lib/i18n';
 import { haptic } from '@/lib/haptics';
+import { tagColor, tagLetters } from '@/lib/tags';
 import Icon from './Icon';
 
 const OPEN_WIDTH = 168;
 const THRESHOLD = 64;
-const AVATAR_COLORS = ['#7b4f8b', '#25a18e', '#2f6f9f', '#c2410c', '#b0405e', '#4f7d63', '#a8640a', '#5b6b85'];
 
-function avatarFor(task) {
-  const label = task.category || task.title || '?';
-  let h = 0;
-  for (const ch of label) h = (h * 31 + ch.codePointAt(0)) >>> 0;
-  return { letter: [...label.trim()][0]?.toUpperCase() || '?', color: AVATAR_COLORS[h % AVATAR_COLORS.length] };
-}
-
-// A WhatsApp-style row: avatar, title, one-line preview, date on the right.
+// A WhatsApp-style row: a circle with the tag's first three letters, the title on one line, then one line with the preview and the date at its end.
 // Swipe in the reading direction for Done / Remind. Tap the date to change it.
-export default function TaskRow({ task, uiDir, done, selected, actions, onOpen, onDate, dateLabel, dateTone, subtitle, badges, note, shared }) {
+export default function TaskRow({ task, uiDir, done, selected, actions, onOpen, onDate, dateLabel, dateTone, subtitle, badges, note, shared, onTag, tagLabel }) {
   const [drag, setDrag] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const gesture = useRef(null);
   const crossed = useRef(false);
   const sign = uiDir === 'rtl' ? -1 : 1;
-  const av = avatarFor(task);
 
   function onPointerDown(e) {
     if (e.target.closest('button')) return;
-    gesture.current = { x: e.clientX, y: e.clientY, active: false, moved: false, base: revealed ? OPEN_WIDTH : 0 };
+    gesture.current = { x: e.clientX, y: e.clientY, active: false, moved: false, tag: !!e.target.closest('.row-tag'), base: revealed ? OPEN_WIDTH : 0 };
     crossed.current = revealed;
   }
   function onPointerMove(e) {
@@ -57,7 +49,7 @@ export default function TaskRow({ task, uiDir, done, selected, actions, onOpen, 
     if (!g) return;
     if (!g.active) {
       if (revealed) setRevealed(false);
-      else if (!g.moved) onOpen();
+      else if (!g.moved) (g.tag && onTag ? onTag : onOpen)();
       return;
     }
     setRevealed(drag > THRESHOLD);
@@ -67,7 +59,7 @@ export default function TaskRow({ task, uiDir, done, selected, actions, onOpen, 
   const offset = gesture.current?.active ? drag : revealed ? OPEN_WIDTH : 0;
 
   return (
-    <li className={`wa-row${done ? ' is-done' : ''}${selected ? ' selected' : ''}`}>
+    <li className={`wa-row task-row${done ? ' is-done' : ''}${selected ? ' selected' : ''}`}>
       <div className="task-actions">
         {actions.map((a) => (
           <button
@@ -94,8 +86,16 @@ export default function TaskRow({ task, uiDir, done, selected, actions, onOpen, 
           setDrag(0);
         }}
       >
-        <span className={`avatar${note ? ' note' : ''}`} style={note ? undefined : { background: done ? 'var(--muted)' : av.color }} aria-hidden="true">
-          {note ? <Icon name="note" size={24} /> : done ? <Icon name="check" size={24} strokeWidth={2.4} /> : av.letter}
+        <span
+          className="row-tag"
+          role={onTag ? 'button' : undefined}
+          tabIndex={onTag ? 0 : undefined}
+          aria-label={onTag ? tagLabel : undefined}
+          onKeyDown={(e) => onTag && e.key === 'Enter' && onTag()}
+        >
+          <span className={`avatar ${note ? 'note' : 'tag'}`} style={note ? undefined : { '--tag': done || !task.category ? '#6b7780' : tagColor(task.category) }} aria-hidden="true">
+            {tagLetters(task.category) || <Icon name={note ? 'note' : done ? 'check' : 'tag'} size={22} />}
+          </span>
         </span>
         <div className="wa-main">
           <div className="wa-line">
@@ -107,6 +107,12 @@ export default function TaskRow({ task, uiDir, done, selected, actions, onOpen, 
             <span className="wa-title" dir={textDir(task.title)}>
               {task.title}
             </span>
+          </div>
+          <div className="wa-line">
+            <span className="wa-sub" dir={textDir(subtitle)}>
+              {subtitle}
+            </span>
+            <span className="wa-badges">{badges}</span>
             {onDate ? (
               <button type="button" className={`wa-date ${dateTone || ''}`} onClick={onDate}>
                 {dateLabel || <Icon name="calendar" size={17} />}
@@ -114,12 +120,6 @@ export default function TaskRow({ task, uiDir, done, selected, actions, onOpen, 
             ) : (
               dateLabel && <span className={`wa-date ${dateTone || ''}`}>{dateLabel}</span>
             )}
-          </div>
-          <div className="wa-line">
-            <span className="wa-sub" dir={textDir(subtitle)}>
-              {subtitle}
-            </span>
-            <span className="wa-badges">{badges}</span>
           </div>
         </div>
       </div>

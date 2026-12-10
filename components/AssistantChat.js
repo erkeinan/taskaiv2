@@ -7,6 +7,7 @@ import { callAI, localNow, timeZone } from '@/lib/ai';
 import { prepareFile } from '@/lib/media';
 import { dueLabel, partsToDue } from '@/lib/dates';
 import { useRecorder, blobToBase64, clock } from '@/lib/voice';
+import { copyText } from '@/lib/clipboard';
 import Icon from './Icon';
 
 const CHAT_CACHE = 'taskai.chat';
@@ -40,7 +41,7 @@ function buildCapture(text, att) {
 
 // The AI assistant as a WhatsApp-style conversation. It asks one question at a time
 // with tap answers and a date picker, and saves or links tasks.
-export default function AssistantChat({ t, lang, ai, pending, onPendingUsed, applyActions, uploadFile, onOpenTask, onOpenSettings, onBack, onLastMessage }) {
+export default function AssistantChat({ t, lang, ai, pending, onPendingUsed, applyActions, uploadFile, onOpenTask, onOpenSettings, onBack, onLastMessage, onCreated, onToast }) {
   const [messages, setMessages] = useState(() => readCache());
   const [text, setText] = useState('');
   const [attachment, setAttachment] = useState(null);
@@ -90,7 +91,7 @@ export default function AssistantChat({ t, lang, ai, pending, onPendingUsed, app
     if (!pending) return;
     onPendingUsed();
     if (pending.voice) startVoice();
-    else send(pending.text, { attachment: pending.attachment, mode: pending.mode });
+    else send(pending.text, { attachment: pending.attachment, mode: pending.mode, fromHome: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pending]);
 
@@ -164,7 +165,7 @@ export default function AssistantChat({ t, lang, ai, pending, onPendingUsed, app
     }
   }
 
-  async function send(raw, { answer, attachment: att, mode, voice: isVoice } = {}) {
+  async function send(raw, { answer, attachment: att, mode, voice: isVoice, fromHome } = {}) {
     const shown = (raw || '').trim();
     const a = att ?? attachment;
     if ((!shown && !a) || busy) return;
@@ -211,6 +212,8 @@ export default function AssistantChat({ t, lang, ai, pending, onPendingUsed, app
       if (flowAtt.current && created.length) {
         setKeepOffer({ att: flowAtt.current, tasks: created });
         flowAtt.current = null;
+      } else if (created.length === 1 && (fromHome || !reply.question)) {
+        onCreated?.(created[0].id); // open it, so more can be added right away
       }
     } catch (e) {
       setError(e.message || t.error);
@@ -305,6 +308,7 @@ export default function AssistantChat({ t, lang, ai, pending, onPendingUsed, app
             onClick={
               m.role === 'user' && m.content && !m.meta?.pending && !m.meta?.voice && !busy
                 ? () => {
+                    if (String(window.getSelection() || '')) return; // selecting text, not editing
                     setEditing(m);
                     setText(m.content);
                     setTimeout(() => inputRef.current?.focus(), 0);
@@ -353,6 +357,11 @@ export default function AssistantChat({ t, lang, ai, pending, onPendingUsed, app
             <span className="bubble-time">
               {m.meta?.edited && <span className="bubble-edited">{t.edited} · </span>}
               {fmtTime.format(new Date(m.created_at))}
+              {m.content && (
+                <button type="button" className="bubble-copy" aria-label={t.copy} onClick={async (e) => { e.stopPropagation(); onToast?.((await copyText(m.content)) ? t.copied : t.error); }}>
+                  <Icon name="copy" size={15} />
+                </button>
+              )}
             </span>
           </div>
         ))}

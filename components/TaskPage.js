@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getSupabase } from '@/lib/supabase';
 import { textDir, localeOf } from '@/lib/i18n';
-import { dueLabel } from '@/lib/dates';
+import { dueLabel, isLate } from '@/lib/dates';
+import { copyText } from '@/lib/clipboard';
 import { normalizeRule, repeatLabel, weekdayName } from '@/lib/recurrence';
 import Sheet from './Sheet';
 import DateSheet from './DateSheet';
@@ -12,7 +13,7 @@ import Icon from './Icon';
 import { prepareFile } from '@/lib/media';
 
 // Full-screen task page: everything about one task. The phone's back button closes it.
-export default function TaskPage({ t, lang, task, categories, people, now, onClose, patchTask, onOrganize, onDone, onArchive, onDelete, onRestore, uploadFile, userId, received, onLeave, onSharesChanged, onSaveContact, onToast }) {
+export default function TaskPage({ t, lang, task, categories, people, now, onClose, patchTask, onOrganize, onDone, onArchive, onDelete, onRestore, uploadFile, userId, received, onLeave, onSharesChanged, onSaveContact, onToast, fresh, myName }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [edit, setEdit] = useState(null);
   const isNote = task.kind === 'note';
@@ -38,7 +39,7 @@ export default function TaskPage({ t, lang, task, categories, people, now, onClo
 
   const rule = normalizeRule(task.recurrence);
   const remindOn = task.snoozed_until && Date.parse(task.snoozed_until) > now;
-  const late = task.status !== 'done' && task.due_at && Date.parse(task.due_at) < now;
+  const late = isLate(task, now);
   const fmt = new Intl.DateTimeFormat(localeOf(lang), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
   // One small read per section, only when the page opens.
@@ -53,7 +54,9 @@ export default function TaskPage({ t, lang, task, categories, people, now, onClo
       .then(({ data }) => {
         if (!live || !data) return;
         loadedDescription.current = data.details || '';
-        setDescription(data.details || '');
+        // keep anything typed while this was loading
+        const stored = data.details || '';
+        setDescription((typed) => (!typed || typed === stored ? stored : stored ? `${stored}\n${typed}` : typed));
         setSourceText(data.source_text || '');
       });
     supabase
@@ -283,8 +286,15 @@ export default function TaskPage({ t, lang, task, categories, people, now, onClo
   function saveAssignee(value) {
     const v = value.trim().slice(0, 100);
     if (v === (task.assignee_name || '')) return;
-    patchTask(task.id, { assignee_name: v || null });
+    // a task given to someone else goes to Follow
+    const me = [t.assignPh, t.you, myName].filter(Boolean).some((x) => x.toLowerCase() === v.toLowerCase());
+    patchTask(task.id, { assignee_name: v || null, ...(v && !me && !received ? { follow: true } : {}) });
     if (v) logEvent(`assign:${v}`);
+  }
+
+  function toggleFollow() {
+    patchTask(task.id, { follow: !task.follow });
+    if (!task.follow && !task.assignee_name) setEdit('assignee');
   }
 
   function saveTexts() {
@@ -341,6 +351,14 @@ export default function TaskPage({ t, lang, task, categories, people, now, onClo
     }
   }
 
+  async function copyOut(text) {
+    onToast?.((await copyText(text)) ? t.copied : t.error);
+  }
+  function copyAll() {
+    const list = steps.map((s) => `${s.done ? '✓' : '•'} ${s.title}`).join('\n');
+    copyOut([title, description, list].filter((x) => x.trim()).join('\n\n'));
+  }
+
   function close() {
     saveTexts();
     onClose();
@@ -374,7 +392,10 @@ export default function TaskPage({ t, lang, task, categories, people, now, onClo
           <small>{subtitle || t.taskInfo}</small>
         </div>
         <button type="button" className="icon-top" aria-label={t.shareTitle} title={t.shareTitle} onClick={openShare}>
-          <Icon name={isShared ? 'users' : 'share'} size={23} />
+          <Icon name="userPlus" size={24} />
+        </button>
+        <button type="button" className="icon-top" aria-label={t.copyTextAll} title={t.copyTextAll} onClick={copyAll}>
+          <Icon name="copy" size={22} />
         </button>
         <div className="menu-wrap">
           <button type="button" className="icon-top" aria-label={t.moreActions} onClick={() => setMenuOpen((v) => !v)}>
@@ -459,6 +480,12 @@ export default function TaskPage({ t, lang, task, categories, people, now, onClo
                 <span dir={textDir(task.assignee_name || '')}>{task.assignee_name || t.assignee}</span>
               </button>
             )}
+            {!isNote && !received && (
+              <button type="button" className={`prop follow${task.follow ? ' set' : ''}`} aria-pressed={!!task.follow} onClick={toggleFollow}>
+                <Icon name="follow" size={16} />
+                {t.follow}
+              </button>
+            )}
             {!isNote && (
               <button type="button" className={`prop${task.priority ? ` set prio${task.priority}` : ''}`} onClick={() => setEdit('priority')}>
                 <Icon name="flag" size={16} />
@@ -467,7 +494,7 @@ export default function TaskPage({ t, lang, task, categories, people, now, onClo
             )}
           </div>
 
-          <AutoText className="desc" value={description} onChange={setDescription} onBlur={saveTexts} maxLength={10000} label={t.description} placeholder={isNote ? t.notePh : t.descriptionPh} />
+          <AutoText autoFocus={fresh} className="desc" value={description} onChange={setDescription} onBlur={saveTexts} maxLength={10000} label={t.description} placeholder={isNote ? t.notePh : t.descriptionPh} />
 
           <div className="field">
               <span className="inline-ico">
@@ -556,7 +583,7 @@ export default function TaskPage({ t, lang, task, categories, people, now, onClo
               className={`bubble ${mine ? 'out mine' : 'in'}`}
               role={mine ? 'button' : undefined}
               tabIndex={mine ? 0 : undefined}
-              onClick={mine ? () => setEditUpdate({ id: u.id, body: u.body }) : undefined}
+              onClick={mine ? () => !String(window.getSelection() || '') && setEditUpdate({ id: u.id, body: u.body }) : undefined}
             >
               {who && !mine && <span className="bubble-author">{who}</span>}
               <span className="bubble-text" dir={textDir(u.body)}>
@@ -565,6 +592,9 @@ export default function TaskPage({ t, lang, task, categories, people, now, onClo
               <span className="bubble-time">
                 {edited && <span className="bubble-edited">{t.edited} · </span>}
                 {fmt.format(new Date(u.created_at))}
+                <button type="button" className="bubble-copy" aria-label={t.copy} onClick={(e) => { e.stopPropagation(); copyOut(u.body); }}>
+                  <Icon name="copy" size={15} />
+                </button>
               </span>
             </div>
           );
@@ -794,7 +824,7 @@ export default function TaskPage({ t, lang, task, categories, people, now, onClo
 }
 
 // A text box that grows with its text, so long descriptions never scroll inside a small box.
-function AutoText({ className, value, onChange, onBlur, maxLength, label, placeholder }) {
+function AutoText({ className, value, onChange, onBlur, maxLength, label, placeholder, autoFocus }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -812,6 +842,7 @@ function AutoText({ className, value, onChange, onBlur, maxLength, label, placeh
   return (
     <textarea
       ref={ref}
+      autoFocus={autoFocus}
       className={className}
       rows={1}
       value={value}
