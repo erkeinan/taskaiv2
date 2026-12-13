@@ -1,9 +1,9 @@
 // Todoco service worker: makes the app installable and opens it offline.
 // It only caches the app's own files. Data calls to Supabase are never cached
 // here; the app keeps its own small saved copy of the task list.
-const CACHE = 'todoco-v4';
+const CACHE = 'todoco-v5';
 const SHARE = 'taskai-share';
-const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png?v=2'];
+const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png?v=3'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
