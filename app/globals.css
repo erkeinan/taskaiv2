@@ -82,8 +82,8 @@ input, select, textarea { font: inherit; }
 .brand-name { font-size: calc(28px * var(--fs, 1)); letter-spacing: 0; }
 /* Logo word: always Fredoka SemiBold in the accent color, never bolder (the o's close up). */
 .wordmark { font-family: var(--font-display), var(--font-text), sans-serif; font-weight: 600; color: var(--accent); line-height: 1; }
-.logo-mark { display: inline-flex; width: 44px; height: 44px; padding: 9px; border-radius: 13px; background: var(--accent); color: var(--on-accent); }
-.logo-mark.large { width: 72px; height: 72px; padding: 12px; border-radius: 20px; background: var(--accent); color: var(--on-accent); }
+.logo-mark { display: inline-flex; width: 44px; height: 44px; padding: 0; border-radius: 11px; background: var(--accent); color: var(--on-accent); }
+.logo-mark.large { width: 72px; height: 72px; padding: 0; border-radius: 17px; background: var(--accent); color: var(--on-accent); }
 .topbar-actions { display: flex; gap: 2px; }
 .icon-top { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--text); display: grid; place-items: center; flex: none; }
 .icon-top svg { width: 25px; height: 25px; }

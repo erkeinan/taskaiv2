@@ -142,8 +142,12 @@ export default function Login({ t, lang, onLang, invite }) {
 
 export function LogoIcon() {
   return (
-    <svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true">
-      <path d="M6 12.5l4 4 8-9" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    // Same mark as the app icon: a screenshot frame with a check pointing to its corner.
+    <svg viewBox="0 0 96 96" width="100%" height="100%" aria-hidden="true">
+      <g transform="translate(48 48) scale(1.12) translate(-48 -48)" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M21 37V28q0-7 7-7h9M59 21h9q7 0 7 7v9M75 59v9q0 7-7 7h-9M37 75h-9q-7 0-7-7v-9" strokeWidth="4" />
+        <path d="M30 51l10 10 23-27" strokeWidth="9" />
+      </g>
     </svg>
   );
 }
