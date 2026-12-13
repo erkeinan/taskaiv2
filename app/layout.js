@@ -8,8 +8,8 @@ export const metadata = {
   description: 'Turn screenshots, voice notes and messages into tasks you can share.',
   manifest: '/manifest.webmanifest',
   icons: {
-    icon: '/icons/icon-192.png',
-    apple: '/icons/apple-touch-icon.png',
+    icon: '/icons/icon-192.png?v=2',
+    apple: '/icons/apple-touch-icon.png?v=2',
   },
   appleWebApp: { capable: true, title: 'Todoco', statusBarStyle: 'default' },
 };
