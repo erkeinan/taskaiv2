@@ -1013,7 +1013,7 @@ export default function TaskApp() {
             <span className="logo-mark" aria-hidden="true">
               <LogoIcon />
             </span>
-            <span className="brand-name">TaskAI</span>
+            <span className="brand-name wordmark">todoco</span>
           </div>
           <div className="topbar-actions">
             <button type="button" className="icon-top" aria-label={t.camera} title={t.camera} onClick={() => cameraRef.current?.click()}>

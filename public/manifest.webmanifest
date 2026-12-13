@@ -1,6 +1,6 @@
 {
-  "name": "TaskAI",
-  "short_name": "TaskAI",
+  "name": "Todoco",
+  "short_name": "Todoco",
   "description": "Turn screenshots, voice notes and messages into tasks you can share.",
   "id": "/",
   "start_url": "/",

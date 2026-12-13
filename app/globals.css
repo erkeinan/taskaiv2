@@ -1,5 +1,7 @@
-/* TaskAI — WhatsApp-style look. Accent color comes from Settings (set on :root by lib/prefs). */
+/* Todoco — WhatsApp-style look. Accent color comes from Settings (set on :root by lib/prefs). */
 :root {
+  --font-display: 'Fredoka Variable';
+  --font-text: 'Rubik Variable';
   --accent: #7b4f8b;
   --on-accent: #ffffff;
   --hero: #7b4f8b;
@@ -39,7 +41,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; height: 100%; }
 body {
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Hebrew', Arial, sans-serif;
+  font-family: var(--font-text), system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Hebrew', Arial, sans-serif;
   background: var(--bg);
   color: var(--text);
   font-size: calc(16px * var(--fs, 1));
@@ -75,7 +77,9 @@ input, select, textarea { font: inherit; }
 [dir='rtl'] .topbar { padding: calc(10px + var(--safe-top)) 14px 6px 6px; }
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand { gap: 12px; }
-.brand-name { font-size: calc(26px * var(--fs, 1)); font-weight: 750; letter-spacing: -0.2px; }
+.brand-name { font-size: calc(28px * var(--fs, 1)); letter-spacing: 0; }
+/* Logo word: always Fredoka SemiBold in the accent color, never bolder (the o's close up). */
+.wordmark { font-family: var(--font-display), var(--font-text), sans-serif; font-weight: 600; color: var(--accent); line-height: 1; }
 .logo-mark { display: inline-flex; width: 44px; height: 44px; padding: 9px; border-radius: 13px; background: var(--accent); color: var(--on-accent); }
 .logo-mark.large { width: 72px; height: 72px; padding: 12px; border-radius: 20px; background: var(--accent); color: var(--on-accent); }
 .topbar-actions { display: flex; gap: 2px; }
@@ -323,7 +327,7 @@ button.wa-date:hover { background: var(--line); }
 .login { min-height: 100dvh; display: grid; place-items: center; padding: 24px; position: relative; }
 .lang-corner { position: absolute; top: calc(12px + var(--safe-top)); inset-inline-end: 12px; }
 .login-card { width: 100%; max-width: 380px; text-align: center; display: grid; justify-items: center; gap: 6px; }
-.login-card h1 { margin: 10px 0 0; font-size: calc(30px * var(--fs, 1)); }
+.login-card h1 { margin: 10px 0 0; font-size: calc(36px * var(--fs, 1)); }
 .muted { color: var(--muted); margin: 0 0 18px; }
 .login-form { width: 100%; display: grid; gap: 10px; }
 .login-form input { width: 100%; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: calc(16px * var(--fs, 1)); }
@@ -485,7 +489,7 @@ button.wa-date:hover { background: var(--line); }
 .hero.night .hero-sky { background: transparent; box-shadow: inset 26px -14px 0 0 rgba(255, 255, 255, 0.2); }
 .hero-text { position: relative; flex: 1; min-width: 0; }
 .hero small { font-size: calc(13.5px * var(--fs, 1)); }
-.hero h1 { margin: 2px 0 4px; font-size: calc(25px * var(--fs, 1)); line-height: 1.15; font-weight: 800; letter-spacing: -0.3px; overflow-wrap: anywhere; }
+.hero h1 { margin: 2px 0 4px; font-family: var(--font-display), var(--font-text), sans-serif; font-size: calc(26px * var(--fs, 1)); line-height: 1.15; font-weight: 600; letter-spacing: 0; overflow-wrap: anywhere; }
 .hero p { margin: 0 0 12px; font-size: calc(15px * var(--fs, 1)); }
 .hero-stats { display: flex; flex-wrap: wrap; gap: 6px; }
 .hero-stats span { background: rgba(0, 0, 0, 0.24); border-radius: 999px; padding: 4px 11px; font-size: calc(13px * var(--fs, 1)); }

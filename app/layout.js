@@ -1,14 +1,17 @@
+// Fonts ship with the app (no request to Google). Fredoka: logo and big titles. Rubik: all other text. Both cover Hebrew.
+import '@fontsource-variable/fredoka';
+import '@fontsource-variable/rubik';
 import './globals.css';
 
 export const metadata = {
-  title: 'TaskAI',
+  title: 'Todoco',
   description: 'Turn screenshots, voice notes and messages into tasks you can share.',
   manifest: '/manifest.webmanifest',
   icons: {
     icon: '/icons/icon-192.png',
     apple: '/icons/apple-touch-icon.png',
   },
-  appleWebApp: { capable: true, title: 'TaskAI', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'Todoco', statusBarStyle: 'default' },
 };
 
 export const viewport = {
