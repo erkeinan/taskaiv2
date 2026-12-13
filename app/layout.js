@@ -1,6 +1,6 @@
-// Fonts ship with the app (no request to Google). Fredoka: logo and big titles. Rubik: all other text. Both cover Hebrew.
+// Fonts ship with the app (no request to Google). Fredoka: logo and big titles. Varela Round: all other text (one weight, so anything bold uses Fredoka). Both cover Hebrew.
 import '@fontsource-variable/fredoka';
-import '@fontsource-variable/rubik';
+import '@fontsource/varela-round';
 import './globals.css';
 
 export const metadata = {
