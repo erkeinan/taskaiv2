@@ -1,4 +1,4 @@
-// Fonts ship with the app (no request to Google). Fredoka: logo and big titles. Varela Round: all other text (one weight, so anything bold uses Fredoka). Both cover Hebrew.
+// Fonts ship with the app (no request to Google). Fredoka: the todoco logo only. Varela Round: all text (it has one weight). Both cover Hebrew.
 import '@fontsource-variable/fredoka';
 import '@fontsource/varela-round';
 import './globals.css';
