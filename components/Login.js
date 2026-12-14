@@ -73,7 +73,7 @@ export default function Login({ t, lang, onLang, invite }) {
         <div className="logo-mark large" aria-hidden="true">
           <LogoIcon />
         </div>
-        <h1 className="wordmark">todoco</h1>
+        <h1 className="wordmark">todo<span className="wm-co">Co</span></h1>
         {invite ? (
           <div className="invite-card">
             <strong dir="auto">

@@ -4,14 +4,14 @@ import '@fontsource/varela-round';
 import './globals.css';
 
 export const metadata = {
-  title: 'Todoco',
+  title: 'TodoCo',
   description: 'Turn screenshots, voice notes and messages into tasks you can share.',
   manifest: '/manifest.webmanifest',
   icons: {
     icon: '/icons/icon-192.png?v=3',
     apple: '/icons/apple-touch-icon.png?v=3',
   },
-  appleWebApp: { capable: true, title: 'Todoco', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'TodoCo', statusBarStyle: 'default' },
 };
 
 export const viewport = {

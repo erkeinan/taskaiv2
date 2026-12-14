@@ -1,4 +1,4 @@
-# Todoco
+# TodoCo
 
 Turn screenshots, voice notes, photos and messages into tasks you can share.
 

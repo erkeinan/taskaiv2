@@ -1,4 +1,4 @@
-/* Todoco — WhatsApp-style look. Accent color comes from Settings (set on :root by lib/prefs). */
+/* TodoCo — WhatsApp-style look. Accent color comes from Settings (set on :root by lib/prefs). */
 :root {
   --font-display: 'Fredoka Variable';
   --font-text: 'Varela Round';
@@ -81,7 +81,9 @@ input, select, textarea { font: inherit; }
 .brand { gap: 12px; }
 .brand-name { font-size: calc(28px * var(--fs, 1)); letter-spacing: 0; }
 /* Logo word: always Fredoka SemiBold in the accent color, never bolder (the o's close up). */
-.wordmark { font-family: var(--font-display), var(--font-text), sans-serif; font-weight: 600; color: var(--accent); line-height: 1; }
+.wordmark { font-family: var(--font-display), var(--font-text), sans-serif; font-weight: 600; color: var(--text); line-height: 1; }
+/* "todo" follows light/dark (black or white); "Co" takes the user's theme color. */
+.wordmark .wm-co { color: var(--accent); }
 .logo-mark { display: inline-flex; width: 44px; height: 44px; padding: 0; border-radius: 11px; background: var(--accent); color: var(--on-accent); }
 .logo-mark.large { width: 72px; height: 72px; padding: 0; border-radius: 17px; background: var(--accent); color: var(--on-accent); }
 .topbar-actions { display: flex; gap: 2px; }

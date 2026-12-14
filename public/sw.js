@@ -1,4 +1,4 @@
-// Todoco service worker: makes the app installable and opens it offline.
+// TodoCo service worker: makes the app installable and opens it offline.
 // It only caches the app's own files. Data calls to Supabase are never cached
 // here; the app keeps its own small saved copy of the task list.
 const CACHE = 'todoco-v5';
