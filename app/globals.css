@@ -331,7 +331,8 @@ button.wa-date:hover { background: var(--line); }
 .login { min-height: 100dvh; display: grid; place-items: center; padding: 24px; position: relative; }
 .lang-corner { position: absolute; top: calc(12px + var(--safe-top)); inset-inline-end: 12px; }
 .login-card { width: 100%; max-width: 380px; text-align: center; display: grid; justify-items: center; gap: 6px; }
-.login-card h1 { margin: 10px 0 0; font-size: calc(36px * var(--fs, 1)); }
+.login-card h1 { margin: 10px 0 0; font-size: calc(44px * var(--fs, 1)); }
+.empty-wordmark { font-size: 40px; }
 .muted { color: var(--muted); margin: 0 0 18px; }
 .login-form { width: 100%; display: grid; gap: 10px; }
 .login-form input { width: 100%; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: calc(16px * var(--fs, 1)); }

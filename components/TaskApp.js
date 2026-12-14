@@ -10,7 +10,7 @@ import { prepareFile } from '@/lib/media';
 import { dueLabel, isLate, partsToDue } from '@/lib/dates';
 import { DEFAULT_PREFS, applyPrefs, mergePrefs, prefsToProfile, upgradePrefs } from '@/lib/prefs';
 import { normalizeRule, repeatLabel } from '@/lib/recurrence';
-import Login, { LogoIcon } from './Login';
+import Login from './Login';
 import TaskRow from './TaskRow';
 import Celebration from './Celebration';
 import Sheet from './Sheet';
@@ -1010,9 +1010,6 @@ export default function TaskApp() {
       <section className="list-pane">
         <header className="topbar">
           <div className="brand">
-            <span className="logo-mark" aria-hidden="true">
-              <LogoIcon />
-            </span>
             <span className="brand-name wordmark">todo<span className="wm-co">Co</span></span>
           </div>
           <div className="topbar-actions">
@@ -1169,9 +1166,7 @@ export default function TaskApp() {
       <section className="detail-pane">
         {detail || (
           <div className="empty-detail wallpaper">
-            <span className="logo-mark large" aria-hidden="true">
-              <LogoIcon />
-            </span>
+            <span className="wordmark empty-wordmark" aria-hidden="true">todo<span className="wm-co">Co</span></span>
             <p>{t.emptyDetail}</p>
           </div>
         )}
